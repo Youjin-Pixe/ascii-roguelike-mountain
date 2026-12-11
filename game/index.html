@@ -1,71 +1,79 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <title>When the Mountain Calls — ASCII Roguelike</title>
-<style>body{background:#0b0f0c;color:#cfe8cf;font-family:ui-monospace,Menlo,Consolas,monospace;margin:16px}
-pre{font-size:15px;line-height:1.15;white-space:pre}button{background:#1d2b1d;color:#cfe8cf;border:1px solid #4a6b4a;padding:6px 10px;margin:2px;cursor:pointer}
-#log{max-width:760px;color:#9fc49f}</style></head><body>
-<h2>When the Mountain Calls</h2>
-<p>Reach the summit <b>^</b>. Move: WASD / arrow keys. <b>C</b> camp (heal, costs food), <b>B</b> buy at shop <b>$</b>, <b>R</b> retreat to base. Same seed = same mountain.</p>
-<label>Seed <input id="seed" value="20261211" size="10"></label>
-<button onclick="start()">New climb</button>
-<pre id="map"></pre><div id="stat"></div><div id="log"></div>
-<script>
-"use strict";
-// Seeded RNG (mulberry32) so terrain is reproducible for a given seed.
-function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const W=48,H=22;let grid,px,py,hp,food,gold,turn,weather,over,rand;
-const WEATHERS=[["clear",0],["wind",1],["snow",2],["storm",3]];
-function start(){
-  rand=rng(parseInt(document.getElementById('seed').value||"1",10));
-  grid=[];
-  for(let y=0;y<H;y++){let row="";for(let x=0;x<W;x++){
-    const alt=(H-y)/H, r=rand();
-    let c="."; if(r<alt*0.35)c="^"; else if(r<alt*0.35+0.12)c="#"; else if(r<0.55)c="t"; else if(r<0.58)c="~";
-    row+=c;}grid.push(row.split(""));}
-  grid[0][W>>1]="^";            // summit
-  grid[H-1][W>>1]="S";          // base camp / start
-  grid[H-3][4]="$"; grid[4][W-5]="$"; // shops
-  px=W>>1;py=H-1;hp=20;food=8;gold=10;turn=0;weather=0;over=false;
-  log("The mountain calls. Climb to the summit ^.");draw();
-}
-function log(m){document.getElementById('log').textContent=m}
-function draw(){
-  let out="";
-  for(let y=0;y<H;y++){for(let x=0;x<W;x++)out+=(x===px&&y===py)?"@":grid[y][x];out+="\n";}
-  document.getElementById('map').textContent=out;
-  document.getElementById('stat').textContent=
-   `HP ${hp}  Food ${food}  Gold ${gold}  Turn ${turn}  Weather ${WEATHERS[weather][0]}  Altitude ${H-py}/${H}`;
-}
-function step(dx,dy){
-  if(over)return;
-  const nx=px+dx,ny=py+dy;
-  if(nx<0||ny<0||nx>=W||ny>=H)return;
-  const c=grid[ny][nx];
-  if(c==="#"){log("A cliff blocks you.");return;}
-  px=nx;py=ny;turn++;
-  if(turn%6===0){weather=Math.min(3,Math.max(0,weather+(rand()<0.5?-1:1)));log("Weather turns: "+WEATHERS[weather][0]+".");}
-  let cost=1+WEATHERS[weather][1]+(c==="^"?1:0);
-  if(turn%4===0){if(food>0)food--;else hp-=2;}
-  if(c==="~"&&rand()<0.5){hp-=2;log("Icy stream! -2 HP.");}
-  if(rand()<0.08+ (H-py)/H*0.10){ // event / combat choice point
-    const dmg=1+Math.floor(rand()*4);
-    if(rand()<0.5){hp-=dmg;gold+=3;log(`A mountain goat charges! You fight it off: -${dmg} HP, +3 gold (dropped supplies). Press R to retreat or keep climbing.`);}
-    else{food+=2;log("You find a forgotten cache: +2 food.");}
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #10141c; color: #d8e2f0;
+    font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
   }
-  if(c==="^"&&ny===0){over=true;log(`SUMMIT! You reached the top in ${turn} turns with ${hp} HP left. The mountain answers.`);}
-  if(hp<=0){over=true;log("You collapse in the snow. Press New climb to try the same seed again.");}
-  draw();
-}
-function camp(){if(over)return;if(food<=0){log("No food to camp.");return;}food--;hp=Math.min(20,hp+6);turn+=2;log("You camp, eat, and recover +6 HP.");draw();}
-function buy(){if(over)return;if(grid[py][px]!=="$"){log("Stand on $ to buy.");return;}
-  if(gold<5){log("Need 5 gold.");return;}gold-=5;food+=4;hp=Math.min(20,hp+4);log("Bought supplies: +4 food, +4 HP.");draw();}
-function retreat(){if(over)return;px=W>>1;py=H-1;hp=Math.min(20,hp+4);log("You retreat to base camp and recover. The summit waits.");draw();}
-document.addEventListener('keydown',e=>{
-  const k=e.key.toLowerCase();
-  if(k==="w"||k==="arrowup")step(0,-1);else if(k==="s"||k==="arrowdown")step(0,1);
-  else if(k==="a"||k==="arrowleft")step(-1,0);else if(k==="d"||k==="arrowright")step(1,0);
-  else if(k==="c")camp();else if(k==="b")buy();else if(k==="r")retreat();
-  else return;e.preventDefault();
-});
-start();
-</script></body></html>
+  #wrap { display: flex; gap: 18px; padding: 16px; align-items: flex-start; }
+  #map {
+    font-size: 19px; line-height: 1.12; letter-spacing: 1px;
+    background: #161c28; border: 2px solid #3a4a66; border-radius: 8px;
+    padding: 12px 14px; margin: 0; white-space: pre;
+  }
+  #panel {
+    width: 380px; font-size: 15px; line-height: 1.45;
+    background: #161c28; border: 2px solid #3a4a66; border-radius: 8px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .title { font-size: 20px; font-weight: bold; color: #ffd479; letter-spacing: 1px; }
+  .strip { margin: 0; font-size: 16px; color: #9fd3a8; }
+  .encounter {
+    border: 2px solid #e0a458; border-radius: 6px; padding: 8px 10px;
+    background: #2a2118; color: #ffe1b3;
+  }
+  .encounter .hint { color: #e0a458; font-style: italic; }
+  .changed { border: 2px solid #7fb3e0; border-radius: 6px; padding: 8px 10px; background: #182635; color: #cfe7ff; }
+  .log { color: #a9bcd6; font-size: 14px; border-top: 1px solid #3a4a66; padding-top: 8px; }
+  .keys { color: #8fa5c4; font-size: 13px; }
+  .credits { color: #7186a5; font-size: 12px; }
+  .hero { color: #ffd479; font-weight: bold; }
+  .foe { color: #ff7b72; font-weight: bold; }
+  .distracted { color: #b08850; }
+  .objective { color: #ff9ff3; font-weight: bold; }
+  .clue { color: #7ee0d2; font-weight: bold; }
+  .gear { color: #a6e3a1; font-weight: bold; }
+  .rock { color: #5b6b85; }
+  .pine { color: #3f9e63; }
+  .peak { color: #c9d6ea; }
+  .grass { color: #6f9e5a; }
+  .floor { color: #46536a; }
+  .ice { color: #aee6ff; }
+  .water { color: #4da3ff; }
+  .dark { color: #8d7fb8; }
+  .rubble { color: #d08a4e; font-weight: bold; }
+  .exit { color: #ffd479; font-weight: bold; }
+  #overlay {
+    position: fixed; inset: 0; display: none; align-items: center;
+    justify-content: center; background: rgba(8, 10, 16, 0.72);
+  }
+  #overlay .card {
+    background: #1b2334; border: 2px solid #ffd479; border-radius: 10px;
+    padding: 26px 34px; max-width: 640px; text-align: center; font-size: 17px;
+  }
+  #overlay h1 { color: #ffd479; margin: 0 0 12px; font-size: 30px; }
+  #seedbar { padding: 0 16px 14px; font-size: 14px; color: #8fa5c4; }
+  #seedbar input, #seedbar button {
+    font: inherit; background: #161c28; color: #d8e2f0;
+    border: 1px solid #3a4a66; border-radius: 5px; padding: 4px 8px;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <pre id="map" aria-label="ASCII map of the nine-region mountain pass"></pre>
+  <div id="panel"></div>
+</div>
+<div id="seedbar">
+  Seed <input id="seed" size="14" aria-label="seed">
+  <button id="go" type="button">Climb this seed</button>
+  <span>One @ adventurer, nine connected regions, one quest per seed. Gear opens the dangerous ways; the pass changes behind you on the way home. Death ends the run.</span>
+</div>
+<div id="overlay"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
